@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
@@ -64,9 +65,34 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // GELİŞTİRME İSTİSNASI: Dart yalnızca debug derlemesinde ve
+        // KD_ALLOW_SCREENSHOTS=true ile bu çağrıyı yapar. Ek güvence olarak
+        // FLAG_SECURE yalnızca "debuggable" (debug) uygulamada kaldırılır;
+        // yayın APK/AAB'de istek yok sayılır.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SCREEN_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "allowScreenshotsInDebug") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val debuggable =
+                (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (debuggable) {
+                runOnUiThread {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                result.success(true)
+            } else {
+                result.success(false)
+            }
+        }
     }
 
     companion object {
         private const val CLIPBOARD_CHANNEL = "com.iylabs.kilitdepo/clipboard"
+        private const val SCREEN_CHANNEL = "com.iylabs.kilitdepo/screen"
     }
 }

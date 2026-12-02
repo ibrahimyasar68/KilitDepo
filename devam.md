@@ -2,7 +2,7 @@
 
 > Yeni bir oturumda kaldığımız yerden devam etmek için hazırlandı.
 > Son güncelleme: **15 Kasım 2026**. Durum: Faz 1–5, tasarım turları (10c–10l), benzer uygulama
-> araştırmasından çıkan öneriler ve CSV içe aktarma tamam; **323 test geçiyor**, `flutter analyze` temiz.
+> araştırmasından çıkan öneriler ve CSV içe aktarma tamam; **325 test geçiyor**, `flutter analyze` temiz.
 > **Release APK 13 Kasım 09:38'de derlendi** (78,4 MB, sürüm 1.0.0, İNTERNET izni yok, hâlâ debug anahtarıyla
 > imzalı). iOS hiç derlenmedi (Xcode yok). Uygulama değişiklikleri emülatörde kullanıcı tarafından
 > denenecek; Claude ekran görüntülerini test içinde gerçek fontlarla çizdirerek kontrol ediyor (§6).
@@ -170,7 +170,7 @@ adımlı kurulum (2–3 adım), kartlı kayıt formu + kategori çipleri + canl�
 
 ## 9. Testler
 
-- `test/` altında birim + widget testleri; **323 test**. Yardımcılar: `test/helpers/test_app.dart`
+- `test/` altında birim + widget testleri; **325 test**. Yardımcılar: `test/helpers/test_app.dart`
   (`pumpApp`, `FakeAuthController`, `openTab`, `openSettings`, `expectProducerLabel`, `tapVisible`,
   `scrollToSetting`, `entryText`, `tapEntry`), tasarım turlarının testleri `test/features/design*_test.dart`,
   CSV: `test/data/csv_import_test.dart`, `test/features/csv_import_screen_test.dart`,
@@ -396,6 +396,23 @@ Kullanıcı gerçek telefonda denedi, iki hata bildirdi:
   yok, Araçlar; kişisel hesaplarda 12 test kullanıcısı / 14 gün kapalı test).
 - `docs/privacy-policy.md` (TR + EN özet). Mağazadaki bağlantı GitHub'daki bu dosya; **GitHub'a gönderilmesi
   kullanıcı onayına bağlı.**
+
+## 10p. iOS başlangıcı ve klasör temizliği (2 Aralık 2026)
+
+- **iOS:** Mac'te artık Xcode 27.2 + CocoaPods 1.17 + iOS 27.2 simülatörleri var. Proje değişiklik
+  gerekmeden simülatör için derlendi (Swift Package Manager ScreenProtectorKit'i indirdi;
+  `ios/**/swiftpm/Package.resolved` kilit dosyaları oluştu — git'e eklenmeli). Uygulama simülatörde açılıyor;
+  iOS ekran koruması çalışıyor (ekran görüntüsü siyah). Simülatörde Face ID "kayıtlı" yapıldı.
+- **Yalnızca debug ekran koruması istisnası (kullanıcı onayı):** `--dart-define=KD_ALLOW_SCREENSHOTS=true`
+  yalnızca `kDebugMode`'da korumayı kapatır (iOS: screen_protector çağrılmaz; Android:
+  `com.iylabs.kilitdepo/screen` kanalı, yerel tarafta yalnızca FLAG_DEBUGGABLE ise FLAG_SECURE kaldırılır).
+  Test: `test/core/screen_security_test.dart`. Yayın derlemesinde metnin/kanalın koddan çıktığı henüz
+  doğrulanmadı (derleme Gradle önbellek kilidi yüzünden yarıda kaldı; `./gradlew --stop` ile çözüldü).
+- **Simülatör denemeleri yarım:** kurulum/giriş/Face ID/kayıt/kopyalama/yedek/CSV akışları denenmedi; iPhone
+  kurulum rehberi yazılmadı. Bu değişiklikler henüz commit edilmedi.
+- **Temizlik:** `flutter clean` + `android/.gradle` + `.DS_Store` → klasör 2573 MB → 15 MB. Kullanılmayan
+  `PassphraseGenerator.wordListSize` ve kullanılmayan `mocktail` dev bağımlılığı kaldırıldı. Kullanılmayan
+  dosya / ARB metni / yazı tipi yok. `assets/brand/` ana logo dosyaları bilerek tutuluyor.
 
 ## 11. Açık işler (öncelik sırasıyla öneri)
 

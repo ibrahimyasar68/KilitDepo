@@ -79,8 +79,6 @@ class PassphraseGenerator {
   final Random _random;
   final List<String> _words;
 
-  int get wordListSize => _words.length;
-
   String generate(PassphraseOptions o) {
     final parts = <String>[
       for (var i = 0; i < o.wordCount; i++)

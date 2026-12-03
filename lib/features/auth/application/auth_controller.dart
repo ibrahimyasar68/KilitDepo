@@ -99,6 +99,11 @@ class AuthController extends Notifier<AuthState> {
 
   VaultKeyRepository get _repo => ref.read(vaultKeyRepositoryProvider);
 
+  /// Her kilitleme isteğinde artar. Açılış sürerken gelen bir kilitleme
+  /// (ör. uygulama arka plana geçti) açılışın sonunda kasayı açık
+  /// bırakmamak için kullanılır.
+  int _lockRequests = 0;
+
   Future<void> _initialize() async {
     try {
       final results = await Future.wait([
@@ -182,6 +187,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<UnlockResult> unlockWithPassword(String masterPassword) async {
+    final lockRequests = _lockRequests;
     // Bekleme süresi dolmadan anahtar türetme bile denenmez.
     final until = await _limiter.lockedUntil();
     if (until != null) {
@@ -202,10 +208,11 @@ class AuthController extends Notifier<AuthState> {
     } on Object {
       return UnlockResult.error;
     }
-    return _openSession(dek);
+    return _openSession(dek, lockRequests);
   }
 
   Future<UnlockResult> unlockWithBiometric() async {
+    final lockRequests = _lockRequests;
     if (!state.biometricEnabled) return UnlockResult.error;
     final SecretKeyData? dek;
     try {
@@ -219,13 +226,14 @@ class AuthController extends Notifier<AuthState> {
     }
     // Biyometrik anahtar yok (ör. silinmiş): gerçek bir sorun.
     if (dek == null) return UnlockResult.error;
-    return _openSession(dek);
+    return _openSession(dek, lockRequests);
   }
 
   /// Kasayı kilitler: önce durum değişir (ekranlar kapanır), ardından
   /// veritabanı kapatılır ve anahtarlar sıfırlanır. Elle kilitlemede pano
   /// da hemen temizlenir; otomatik kilitte 30 sn kuralı geçerlidir.
   Future<void> lock({LockReason reason = LockReason.manual}) async {
+    _lockRequests++;
     // Bekleyen silmeler vb. veritabanı kapanmadan tamamlanır.
     if (state.status == AuthStatus.unlocked) {
       await ref.read(beforeLockProvider).runAll();
@@ -311,12 +319,19 @@ class AuthController extends Notifier<AuthState> {
 
   UnlockAttemptLimiter get _limiter => ref.read(unlockAttemptLimiterProvider);
 
-  Future<UnlockResult> _openSession(SecretKeyData dek) async {
+  /// [lockRequests]: açılış başladığında [_lockRequests] değeri.
+  Future<UnlockResult> _openSession(SecretKeyData dek, int lockRequests) async {
     try {
       await _session.open(dek);
     } on Object {
       // Ör. SQLCipher yüklenemedi veya veritabanı açılamadı.
       return UnlockResult.error;
+    }
+    if (_lockRequests != lockRequests) {
+      // Açılış sürerken kilitleme istendi: kasa açık bırakılmaz. Oturum
+      // kilitleme tarafından (sırayla) kapatılır; burada da garanti edilir.
+      await _session.close();
+      return UnlockResult.cancelled;
     }
     await _limiter.reset();
     state = state.copyWith(status: AuthStatus.unlocked, clearLockout: true);

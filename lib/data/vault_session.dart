@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cryptography/cryptography.dart';
 
 import '../core/crypto/crypto_service.dart';
@@ -29,9 +31,24 @@ class VaultSession {
   SecretKeyData get fieldKey => _require(_subkeys?.fieldKey);
   AppDatabase get database => _require(_database);
 
+  /// Açma / kapama işlemleri sırayla çalışır.
+  ///
+  /// GÜVENLİK: Kilitleme (kapama) sürerken biyometrik açılış hemen
+  /// başlayabilir. Sıra olmadan eski kapanışın sonu yeni oturumun DEK'ini
+  /// siliyor, alan anahtarı bozuk türetiliyor ve o oturumda kaydedilen
+  /// şifreler sonradan çözülemiyordu. Açılış sürerken gelen kapanış da
+  /// açılıştan sonra uygulanır; kilitleme isteği kaybolmaz.
+  Future<void> _queue = Future<void>.value();
+
+  Future<void> _serialized(Future<void> Function() action) {
+    final result = _queue.then((_) => action());
+    _queue = result.catchError((Object _) {});
+    return result;
+  }
+
   /// DEK'in sahipliğini alır, alt anahtarları türetir ve veritabanını açar.
-  Future<void> open(SecretKeyData dek) async {
-    await close();
+  Future<void> open(SecretKeyData dek) => _serialized(() async {
+    await _closeNow();
     _dek = dek;
     try {
       final subkeys = await _crypto.deriveSubkeys(dek);
@@ -40,22 +57,37 @@ class VaultSession {
       // Veritabanı anahtarı artık bağlantıda; bellekteki kopyayı sil.
       subkeys.databaseKey.destroy();
     } catch (_) {
-      await close();
+      await _closeNow();
       rethrow;
     }
-  }
+  });
 
-  Future<void> close() async {
+  Future<void> close() => _serialized(_closeNow);
+
+  /// Yalnızca bu oturumun nesnelerini kapatır: alanlar beklemeden önce
+  /// boşaltılır, böylece sonradan kurulan bir oturuma dokunulmaz.
+  ///
+  /// GÜVENLİK / TAKILMA: Önce asıl SQLCipher bağlantısı (executor) kapatılır
+  /// ve anahtarlar silinir; beklenen yalnızca budur. Drift'in `close()`'u
+  /// ayrıca açık sorgu akışlarının dinleyicilerini bekler. Riverpod 3
+  /// görünmeyen ekranların akışlarını duraklattığı için (ör. Ayarlar
+  /// sekmesindeyken Kasa listesi) bu bekleme hiç bitmeyebiliyor ve sıradaki
+  /// açılış sonsuza dek takılıyordu. Akış temizliği bu yüzden arka planda
+  /// sürer; bağlantı zaten kapalı olduğundan veriye erişim bırakmaz.
+  Future<void> _closeNow() async {
     final db = _database;
+    final subkeys = _subkeys;
+    final dek = _dek;
     _database = null;
+    _subkeys = null;
+    _dek = null;
     try {
-      await db?.close();
+      await db?.executor.close();
     } finally {
-      _subkeys?.destroy();
-      _subkeys = null;
-      _dek?.destroy();
-      _dek = null;
+      subkeys?.destroy();
+      dek?.destroy();
     }
+    if (db != null) unawaited(db.close().catchError((Object _) {}));
   }
 
   T _require<T>(T? value) {

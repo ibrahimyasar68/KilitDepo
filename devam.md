@@ -414,10 +414,39 @@ Kullanıcı gerçek telefonda denedi, iki hata bildirdi:
   `PassphraseGenerator.wordListSize` ve kullanılmayan `mocktail` dev bağımlılığı kaldırıldı. Kullanılmayan
   dosya / ARB metni / yazı tipi yok. `assets/brand/` ana logo dosyaları bilerek tutuluyor.
 
+## 10q. iOS simülatör testi ve iki oturum hatası (3 Aralık 2026)
+
+- **Simülatörde denendi, çalışıyor:** kurulum (3 adım), yeniden kurulumda yetim kasa algılama, kayıt ekleme
+  + Zayıf rozeti/uyarı şeridi, kopyalama (pano 30 sn sonra temizlendi), sıralama menüsü, Ayarlar'dan
+  biyometriyi kapatma, arka plana geçince otomatik kilit, yanlış şifre ("Ana şifre yanlış."), şifreyle
+  giriş, güvenlik raporu.
+- **HATA 1 (veri kaybı, Android'i de etkiler — ortak kod):** Kilitle → hemen biyometrik açılışta eski
+  kapanış (`db.close()` beklerken) yeni oturumun DEK'ini siliyordu; alan anahtarı sıfırlardan türüyor, o
+  oturumda kaydedilen şifreler sonraki girişte çözülemiyordu (rapor "Beklenmeyen bir hata"). **Düzeltme:**
+  `VaultSession` aç/kapa işlemlerini sıraya koyar, `_closeNow` alanları beklemeden önce boşaltır;
+  `AuthController` açılış sürerken gelen kilitlemeyi sayaçla yakalar (`_lockRequests`).
+- **HATA 2 (Hata 1 düzeltmesiyle görünür oldu):** Ayarlar sekmesindeyken arka plana atınca şifreyle giriş
+  sonsuza dek dönüyordu. Neden: Riverpod 3 görünmeyen ekranın (Kasa listesi) veritabanı akışını duraklatır;
+  drift `close()` akış dinleyicilerinin kapanmasını beklediği için hiç bitmez. **Düzeltme:** önce
+  `db.executor.close()` (asıl SQLCipher bağlantısı) beklenir ve anahtarlar silinir; drift'in akış
+  temizliği (`db.close()`) arka planda sürer. Testler: `vault_session_test.dart` (3 yeni),
+  `auth_controller_test.dart` (1 yeni). Simülatörde iki senaryo da doğrulandı. **Yeni APK bu düzeltmeleri
+  içerir; eski APK'da hata 1 duruyor.**
+- **Simülatör kısıtı:** iOS Simülatörü anahtar zinciri erişim koşullarını (Face ID / cihaz şifresi)
+  uygulamaz; biyometrik açılış istemsiz olur. Face ID (eşleşme / iptal) yalnızca gerçek iPhone'da
+  denenebilir.
+- **Denenmedi:** ertelenmiş silme / geri al, Dosyalar üzerinden yedek kaydet-aç ve CSV içe aktarma (gerçek
+  iPhone'da veya sonraki turda).
+- **Küçük gözlemler (kullanıcıya sorulmadan değiştirilmedi):** Face ID'li iPhone'da kurulum ve Ayarlar'da
+  parmak izi simgesi görünüyor; ana şifre alanında klavyenin "›" tuşu bir sonraki alana geçmek yerine
+  klavyeyi kapatıyor gibi; ana şifre alanlarında iOS "Passwords" (Parolalar) önerisi çıkıyor.
+- **iPhone kurulum rehberi:** `iphone-kurulum-rehberi.md` (ücretsiz hesapla 7 gün; ücretli program 1 yıl).
+- Bu değişiklikler henüz commit edilmedi.
+
 ## 11. Açık işler (öncelik sırasıyla öneri)
 
-1. **iOS doğrulama:** Kullanıcı Xcode + CocoaPods kurunca (`sudo xcode-select …`, `brew install
-   cocoapods`) iOS'ta derle; pano kanalı (Swift), ekran koruması, Face ID, simge/açılış ekranını dene.
+1. **iOS doğrulama:** Simülatör testi büyük ölçüde tamam (§10q). Kalan: gerçek iPhone'da Face ID
+   (eşleşme/iptal), ekran koruması, yedek/CSV (Dosyalar), ertelenmiş silme — `iphone-kurulum-rehberi.md`.
 2. **screen_protector'ı kaldırma:** Kullanıcı kararı: **iOS'ta test edilebilene kadar kalsın.** Sonra iOS
    bulanıklaştırma + ekran görüntüsü engelini kendi Swift kodumuza taşı (ScreenProtectorKit'in
    belgelenmemiş "güvenli metin alanı" yöntemi; dikkatli test gerekir).

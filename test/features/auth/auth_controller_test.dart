@@ -154,6 +154,20 @@ void main() {
     expect(await limiter.failureCount(), 0);
   });
 
+  test('açılış sürerken kilitlenirse kasa açık kalmaz', () async {
+    final c = await ready();
+    // Ör. şifre girildi, anahtar türetilirken uygulama arka plana geçti.
+    final unlocking = c.unlockWithPassword(password);
+    await c.lock(reason: LockReason.automatic);
+    expect(await unlocking, UnlockResult.cancelled);
+    expect(state().status, AuthStatus.locked);
+    expect(container.read(vaultSessionProvider).isOpen, isFalse);
+
+    // Sonraki normal açılış etkilenmez.
+    expect(await c.unlockWithPassword(password), UnlockResult.success);
+    expect(container.read(vaultSessionProvider).isOpen, isTrue);
+  });
+
   test('elle kilit panoyu temizler, otomatik kilit temizlemez', () async {
     final c = await ready();
     await c.unlockWithPassword(password);

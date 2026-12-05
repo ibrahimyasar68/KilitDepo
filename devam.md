@@ -1,12 +1,11 @@
 # KilitDepo — Devam Notları
 
 > Yeni bir oturumda kaldığımız yerden devam etmek için hazırlandı.
-> Son güncelleme: **15 Kasım 2026**. Durum: Faz 1–5, tasarım turları (10c–10l), benzer uygulama
-> araştırmasından çıkan öneriler ve CSV içe aktarma tamam; **325 test geçiyor**, `flutter analyze` temiz.
-> **Release APK 13 Kasım 09:38'de derlendi** (78,4 MB, sürüm 1.0.0, İNTERNET izni yok, hâlâ debug anahtarıyla
-> imzalı). iOS hiç derlenmedi (Xcode yok). Uygulama değişiklikleri emülatörde kullanıcı tarafından
-> denenecek; Claude ekran görüntülerini test içinde gerçek fontlarla çizdirerek kontrol ediyor (§6).
-
+> Son güncelleme: **5 Aralık 2026**. Durum: Faz 1–5, tasarım turları, CSV içe aktarma, Google Play
+> hazırlığı ve iOS başlangıcı tamam; **329 test geçiyor**, `flutter analyze` ve `dart format` temiz.
+> iOS simülatörde büyük ölçüde denendi (§10q); iki oturum hatası düzeltildi ve GitHub'a gönderildi.
+> **Klasörde derlenmiş APK yok** (§10r temizliği): telefona kurmak için yeniden derle — yeni APK düzeltmeleri
+> içerir. Gerçek iPhone denemesi için `iphone-kurulum-rehberi.md`.
 ---
 
 ## 1. Proje özeti
@@ -409,7 +408,7 @@ Kullanıcı gerçek telefonda denedi, iki hata bildirdi:
   Test: `test/core/screen_security_test.dart`. Yayın derlemesinde metnin/kanalın koddan çıktığı henüz
   doğrulanmadı (derleme Gradle önbellek kilidi yüzünden yarıda kaldı; `./gradlew --stop` ile çözüldü).
 - **Simülatör denemeleri yarım:** kurulum/giriş/Face ID/kayıt/kopyalama/yedek/CSV akışları denenmedi; iPhone
-  kurulum rehberi yazılmadı. Bu değişiklikler henüz commit edilmedi.
+  kurulum rehberi yazılmadı. (Sonradan `dcbe88b` olarak commit edildi; simülatör testi §10q.)
 - **Temizlik:** `flutter clean` + `android/.gradle` + `.DS_Store` → klasör 2573 MB → 15 MB. Kullanılmayan
   `PassphraseGenerator.wordListSize` ve kullanılmayan `mocktail` dev bağımlılığı kaldırıldı. Kullanılmayan
   dosya / ARB metni / yazı tipi yok. `assets/brand/` ana logo dosyaları bilerek tutuluyor.
@@ -441,7 +440,19 @@ Kullanıcı gerçek telefonda denedi, iki hata bildirdi:
   parmak izi simgesi görünüyor; ana şifre alanında klavyenin "›" tuşu bir sonraki alana geçmek yerine
   klavyeyi kapatıyor gibi; ana şifre alanlarında iOS "Passwords" (Parolalar) önerisi çıkıyor.
 - **iPhone kurulum rehberi:** `iphone-kurulum-rehberi.md` (ücretsiz hesapla 7 gün; ücretli program 1 yıl).
-- Bu değişiklikler henüz commit edilmedi.
+- Commit `7a93abc`, GitHub'a gönderildi (3 Aralık 2026).
+
+## 10r. Klasör temizliği ve kontrol (5 Aralık 2026)
+
+- Kontrol: kullanılmayan kod dosyası, paket, ARB metni (371), görsel veya yazı tipi **yok**.
+- Silinenler (hepsi git dışı, kendiliğinden yeniden oluşur): `flutter clean` (`build/` 2,4 GB — eski
+  APK'lar dahil, `.dart_tool/`), `android/.gradle/`, `android/app/bin/` (eski editör çıktısı), `.DS_Store`,
+  Android Studio dosyaları (`.idea/`, `kilitdepo.iml`, `android/kilitdepo_android.iml`). Klasör 2,9 GB →
+  14 MB (testten sonra `.dart_tool` ile ~143 MB).
+- Korunanlar: `android/key.properties` (git dışı, imza), `store/`, `tool/`, `docs/`, `assets/brand/`,
+  `.vscode/launch.json`.
+- Sonrasında `flutter analyze` temiz, 329 test geçti, `dart format` değişiklik yok. İlk derleme önbellekleri
+  baştan kuracağı için uzun sürer.
 
 ## 11. Açık işler (öncelik sırasıyla öneri)
 
